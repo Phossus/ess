@@ -90,6 +90,8 @@
   .r-head { padding: 26px 22px 20px; text-align: center; }
   .r-head.pass { background: linear-gradient(135deg, #d9f7e6, #eafcf2); }
   .r-head.fail { background: linear-gradient(135deg, #ffe1e1, #fff0f0); }
+  .r-head.info { background: linear-gradient(135deg, #dff0ff, #e6faf5); }
+  .info .icon { background: var(--accent); } .info .verdict { color: var(--accent); }
   .r-head.none { background: linear-gradient(135deg, #fff0cc, #fff9e8); }
   .icon { width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 10px; display: grid; place-items: center; font-size: 38px; color: #fff; font-weight: 700; }
   .pass .icon { background: var(--pass); } .fail .icon { background: var(--fail); } .none .icon { background: var(--neutral); }
@@ -204,17 +206,6 @@ const CONFIG = {
   // Paste the Web app URL of the ESS script (the one attached to the ESS Google Sheet).
   // Leave empty to test: the score shows but nothing is saved.
   SCRIPT_URL: "https://script.google.com/macros/s/AKfycbw1BqEV_TYecOWRuGiU7rLI7Sjb30_5CeHIlwrup_k1g_jEoe_3q9KICzEhsNAOGwHX/exec",
-
-  // Scores from this number upwards = TIDAK LULUS (excessive daytime sleepiness).
-  // 11 is the standard published ESS threshold (0-10 normal, 11-24 excessive).
-  // It is NOT in your booklet, so confirm it with the program owner.
-  // Set to null to show the score only, with no pass/fail.
-  FAIL_FROM: 11,
-
-  PASS_TEXT: "LULUS",
-  FAIL_TEXT: "TIDAK LULUS",
-  PASS_SUB: "Tahap mengantuk anda berada dalam julat normal.",
-  FAIL_SUB: "Tahap mengantuk anda tinggi. Sila dapatkan rehat yang cukup sebelum menunggang."
 };
 /* =========================================================== */
 
@@ -274,37 +265,19 @@ qBox.addEventListener("change", e => {
   if (card) { card.classList.remove("err"); card.classList.add("done"); }
 });
 
-function getVerdict(total) {
-  if (CONFIG.FAIL_FROM === null || CONFIG.FAIL_FROM === "") return null;
-  return total >= CONFIG.FAIL_FROM ? "fail" : "pass";
-}
 function pct(v) { return Math.max(0, Math.min(100, v / MAX * 100)); }
 
-function showResult(answers, total, verdict) {
-  $("rHead").className = "r-head " + (verdict === "pass" ? "pass" : verdict === "fail" ? "fail" : "none");
-  if (verdict === "pass") {
-    $("rIcon").textContent = "✓"; $("rVerdict").textContent = CONFIG.PASS_TEXT; $("rSub").textContent = CONFIG.PASS_SUB;
-  } else if (verdict === "fail") {
-    $("rIcon").textContent = "!"; $("rVerdict").textContent = CONFIG.FAIL_TEXT; $("rSub").textContent = CONFIG.FAIL_SUB;
-  } else {
-    $("rIcon").textContent = "i"; $("rVerdict").textContent = "SKOR DIREKODKAN";
-    $("rSub").textContent = "Pas mark belum ditetapkan, jadi keputusan lulus/tidak lulus belum dipaparkan.";
-  }
+function showResult(answers, total) {
+  $("rHead").className = "r-head info";
+  $("rIcon").textContent = "✓";
+  $("rVerdict").textContent = "SKOR ANDA";
+  $("rSub").textContent = "Terima kasih. Berikut ialah skor penilaian kemungkinan mengantuk anda.";
   $("rTotal").textContent = total;
 
-  const zl = $("gZoneL"), zr = $("gZoneR"), cut = $("gCut");
-  zl.style.cssText = zr.style.cssText = "";
-  if (CONFIG.FAIL_FROM !== null && CONFIG.FAIL_FROM !== "") {
-    const c = pct(CONFIG.FAIL_FROM - 0.5);
-    zl.style.cssText = "left:0;width:" + c + "%;background:#7ddba5;border-radius:999px 0 0 999px";
-    zr.style.cssText = "left:" + c + "%;right:0;background:#ff9c9c;border-radius:0 999px 999px 0";
-    cut.classList.remove("hidden"); cut.style.left = c + "%";
-    $("gNote").textContent = "Skor " + CONFIG.FAIL_FROM + " dan ke atas = tidak lulus";
-  } else {
-    cut.classList.add("hidden");
-    zl.style.cssText = "left:0;right:0;background:linear-gradient(90deg,#bfe3ff,#9ff0e0);border-radius:999px";
-    $("gNote").textContent = "";
-  }
+  $("gZoneL").style.cssText = "left:0;right:0;background:linear-gradient(90deg,#bfe3ff,#9ff0e0);border-radius:999px";
+  $("gZoneR").style.cssText = "";
+  $("gCut").classList.add("hidden");
+  $("gNote").textContent = "";
   const pin = $("gPin");
   pin.style.left = pct(total) + "%";
   pin.setAttribute("data-t", total);
@@ -334,10 +307,7 @@ $("submit").addEventListener("click", async () => {
   }
 
   const total = answers.reduce((x, y) => x + y, 0);
-  const verdict = getVerdict(total);
-  showResult(answers, total, verdict);
-
-  const statusText = verdict === "pass" ? "Lulus" : verdict === "fail" ? "Tidak Lulus" : "";
+  showResult(answers, total);
 
   const save = $("rSave");
   if (!CONFIG.SCRIPT_URL) {
@@ -353,7 +323,7 @@ $("submit").addEventListener("click", async () => {
       method: "POST",
       mode: "no-cors",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ type: "ESS", answers, status: statusText })
+      body: JSON.stringify({ type: "ESS", answers, status: "" })
     });
     save.textContent = "Data anda telah dihantar. Terima kasih!";
   } catch (err) {
